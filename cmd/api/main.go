@@ -13,7 +13,6 @@ import (
 	"github.com/nukkua/checkco/internal/auth"
 	"github.com/nukkua/checkco/internal/couples"
 	"github.com/nukkua/checkco/internal/db"
-	"github.com/nukkua/checkco/internal/email"
 	"github.com/nukkua/checkco/internal/httpx"
 	"github.com/nukkua/checkco/internal/realtime"
 	"github.com/nukkua/checkco/internal/tasks"
@@ -59,9 +58,6 @@ func main() {
 
 	coupleRepo := couples.NewRepository(database)
 	coupleService := couples.NewService(coupleRepo)
-	if resendKey := os.Getenv("RESEND_API_KEY"); resendKey != "" {
-		coupleService.WithInviteEmail(email.NewResendMailer(resendKey, os.Getenv("MAIL_FROM")), os.Getenv("APP_PUBLIC_URL"))
-	}
 	coupleHandler := couples.NewHandler(coupleService)
 
 	broker := realtime.NewBroker()

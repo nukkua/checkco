@@ -98,8 +98,6 @@ func writeError(w http.ResponseWriter, err error) {
 		httpx.Error(w, 409, "couple_full", "Couple already has two members")
 	case errors.Is(err, ErrInviteNotFound):
 		httpx.Error(w, 404, "invite_not_found", "Invite not found")
-	case errors.Is(err, ErrInviteEmail):
-		httpx.Error(w, 502, "invite_email_failed", "Invite created but email could not be sent")
 	case errors.Is(err, ErrNotFound):
 		httpx.Error(w, 404, "couple_not_found", "Couple not found")
 	default:

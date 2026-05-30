@@ -5,7 +5,6 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
-	"log"
 	"strings"
 	"time"
 )
@@ -15,26 +14,13 @@ var (
 	ErrCoupleFull      = errors.New("couple full")
 	ErrInvalidInput    = errors.New("invalid input")
 	ErrInviteNotFound  = errors.New("invite not found")
-	ErrInviteEmail     = errors.New("invite email failed")
 )
 
-type InviteMailer interface {
-	SendInvite(ctx context.Context, to, inviteURL string) error
-}
-
 type Service struct {
-	repo          *Repository
-	inviteMailer  InviteMailer
-	inviteBaseURL string
+	repo *Repository
 }
 
 func NewService(repo *Repository) *Service { return &Service{repo: repo} }
-
-func (s *Service) WithInviteEmail(mailer InviteMailer, baseURL string) *Service {
-	s.inviteMailer = mailer
-	s.inviteBaseURL = strings.TrimRight(strings.TrimSpace(baseURL), "/")
-	return s
-}
 
 func (s *Service) CreateCouple(ctx context.Context, userID int64) (Couple, error) {
 	if _, err := s.repo.GetCoupleForUser(ctx, userID); err == nil {
@@ -99,13 +85,6 @@ func (s *Service) Invite(ctx context.Context, userID int64, email string) (Invit
 	invite, err := s.repo.CreateInvite(ctx, c.ID, email, token, time.Now().UTC().Add(7*24*time.Hour))
 	if err != nil {
 		return Invite{}, err
-	}
-	if s.inviteMailer != nil && s.inviteBaseURL != "" {
-		inviteURL := s.inviteBaseURL + "/signup?invite=" + invite.Token
-		if err := s.inviteMailer.SendInvite(ctx, invite.Email, inviteURL); err != nil {
-			log.Printf("invite email failed for invite_id=%d email=%s: %v", invite.ID, invite.Email, err)
-			return Invite{}, ErrInviteEmail
-		}
 	}
 	return invite, nil
 }
