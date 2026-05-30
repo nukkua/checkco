@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"log"
 	"strings"
 	"time"
 )
@@ -102,6 +103,7 @@ func (s *Service) Invite(ctx context.Context, userID int64, email string) (Invit
 	if s.inviteMailer != nil && s.inviteBaseURL != "" {
 		inviteURL := s.inviteBaseURL + "/signup?invite=" + invite.Token
 		if err := s.inviteMailer.SendInvite(ctx, invite.Email, inviteURL); err != nil {
+			log.Printf("invite email failed for invite_id=%d email=%s: %v", invite.ID, invite.Email, err)
 			return Invite{}, ErrInviteEmail
 		}
 	}
