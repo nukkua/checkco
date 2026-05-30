@@ -73,7 +73,7 @@ func main() {
 
 	allowedOrigins := httpx.SplitOrigins(os.Getenv("CORS_ALLOWED_ORIGINS"))
 	if len(allowedOrigins) == 0 {
-		allowedOrigins = []string{"*"}
+		allowedOrigins = []string{"https://checklo-prod.onrender.com"}
 	}
 
 	r := chi.NewRouter()
