@@ -1,12 +1,12 @@
 -- +goose Up
 CREATE TABLE couple_invites (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    couple_id INTEGER NOT NULL,
+    id BIGSERIAL PRIMARY KEY,
+    couple_id BIGINT NOT NULL,
     email TEXT NOT NULL,
     token TEXT NOT NULL UNIQUE,
-    expires_at DATETIME NOT NULL,
-    accepted_at DATETIME,
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    expires_at TIMESTAMPTZ NOT NULL,
+    accepted_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     FOREIGN KEY (couple_id) REFERENCES couples(id) ON DELETE CASCADE
 );

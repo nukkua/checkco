@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mattn/go-sqlite3"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 var (
@@ -40,7 +40,7 @@ func (r *Repository) CreateUser(ctx context.Context, email, passwordHash, displa
 	email = normalizeEmail(email)
 	row := r.db.QueryRowContext(ctx, `
 		INSERT INTO users (email, password_hash, display_name)
-		VALUES (?, ?, ?)
+		VALUES ($1, $2, $3)
 		RETURNING id, email, password_hash, display_name, created_at
 	`, email, passwordHash, strings.TrimSpace(displayName))
 	var u User
@@ -54,17 +54,14 @@ func (r *Repository) CreateUser(ctx context.Context, email, passwordHash, displa
 }
 
 func isUniqueConstraint(err error) bool {
-	var sqliteErr sqlite3.Error
-	if !errors.As(err, &sqliteErr) {
-		return false
-	}
-	return sqliteErr.ExtendedCode == sqlite3.ErrConstraintUnique || sqliteErr.ExtendedCode == sqlite3.ErrConstraintPrimaryKey
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == "23505"
 }
 
 func (r *Repository) GetUserByEmail(ctx context.Context, email string) (User, error) {
 	row := r.db.QueryRowContext(ctx, `
 		SELECT id, email, password_hash, display_name, created_at
-		FROM users WHERE email = ?
+		FROM users WHERE email = $1
 	`, normalizeEmail(email))
 	var u User
 	if err := row.Scan(&u.ID, &u.Email, &u.PasswordHash, &u.DisplayName, &u.CreatedAt); err != nil {
@@ -77,12 +74,12 @@ func (r *Repository) GetUserByEmail(ctx context.Context, email string) (User, er
 }
 
 func (r *Repository) CreateSession(ctx context.Context, id string, userID int64, expiresAt time.Time) error {
-	_, err := r.db.ExecContext(ctx, `INSERT INTO sessions (id, user_id, expires_at) VALUES (?, ?, ?)`, id, userID, expiresAt)
+	_, err := r.db.ExecContext(ctx, `INSERT INTO sessions (id, user_id, expires_at) VALUES ($1, $2, $3)`, id, userID, expiresAt)
 	return err
 }
 
 func (r *Repository) DeleteSession(ctx context.Context, id string) error {
-	_, err := r.db.ExecContext(ctx, `DELETE FROM sessions WHERE id = ?`, id)
+	_, err := r.db.ExecContext(ctx, `DELETE FROM sessions WHERE id = $1`, id)
 	return err
 }
 
@@ -90,7 +87,7 @@ func (r *Repository) GetUserBySession(ctx context.Context, sessionID string) (Us
 	row := r.db.QueryRowContext(ctx, `
 		SELECT users.id, users.email, users.password_hash, users.display_name, users.created_at
 		FROM sessions JOIN users ON users.id = sessions.user_id
-		WHERE sessions.id = ? AND sessions.expires_at > CURRENT_TIMESTAMP
+		WHERE sessions.id = $1 AND sessions.expires_at > CURRENT_TIMESTAMP
 	`, sessionID)
 	var u User
 	if err := row.Scan(&u.ID, &u.Email, &u.PasswordHash, &u.DisplayName, &u.CreatedAt); err != nil {

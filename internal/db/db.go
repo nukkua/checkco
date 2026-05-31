@@ -6,32 +6,22 @@ import (
 	"fmt"
 	"time"
 
-	_ "github.com/mattn/go-sqlite3"
+	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
 func Open(ctx context.Context, databaseURL string) (*sql.DB, error) {
-	database, err := sql.Open("sqlite3", databaseURL)
+	database, err := sql.Open("pgx", databaseURL)
 	if err != nil {
-		return nil, fmt.Errorf("open sqlite: %w", err)
+		return nil, fmt.Errorf("open postgres: %w", err)
 	}
 
-	database.SetMaxOpenConns(1)
-	database.SetMaxIdleConns(1)
+	database.SetMaxOpenConns(10)
+	database.SetMaxIdleConns(5)
 	database.SetConnMaxLifetime(time.Hour)
-
-	if _, err := database.ExecContext(ctx, "PRAGMA foreign_keys = ON;"); err != nil {
-		_ = database.Close()
-		return nil, fmt.Errorf("enable foreign keys: %w", err)
-	}
-
-	if _, err := database.ExecContext(ctx, "PRAGMA journal_mode = WAL;"); err != nil {
-		_ = database.Close()
-		return nil, fmt.Errorf("enable wal: %w", err)
-	}
 
 	if err := database.PingContext(ctx); err != nil {
 		_ = database.Close()
-		return nil, fmt.Errorf("ping sqlite: %w", err)
+		return nil, fmt.Errorf("ping postgres: %w", err)
 	}
 
 	return database, nil

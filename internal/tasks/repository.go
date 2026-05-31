@@ -53,7 +53,7 @@ type Repository struct{ db *sql.DB }
 func NewRepository(db *sql.DB) *Repository { return &Repository{db: db} }
 
 func (r *Repository) CoupleIDForUser(ctx context.Context, userID int64) (int64, error) {
-	row := r.db.QueryRowContext(ctx, `SELECT couple_id FROM couple_members WHERE user_id = ?`, userID)
+	row := r.db.QueryRowContext(ctx, `SELECT couple_id FROM couple_members WHERE user_id = $1`, userID)
 	var id int64
 	if err := row.Scan(&id); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
@@ -70,12 +70,12 @@ func (r *Repository) Create(ctx context.Context, t Task, instances []Instance) (
 		return Task{}, err
 	}
 	defer tx.Rollback()
-	row := tx.QueryRowContext(ctx, `INSERT INTO tasks (couple_id, creator_user_id, title, description, period, price_cents, completion_limit) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id, couple_id, creator_user_id, title, description, period, price_cents, completion_limit, created_at`, t.CoupleID, t.CreatorUserID, t.Title, t.Description, t.Period, t.PriceCents, t.CompletionLimit)
+	row := tx.QueryRowContext(ctx, `INSERT INTO tasks (couple_id, creator_user_id, title, description, period, price_cents, completion_limit) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id, couple_id, creator_user_id, title, description, period, price_cents, completion_limit, created_at`, t.CoupleID, t.CreatorUserID, t.Title, t.Description, t.Period, t.PriceCents, t.CompletionLimit)
 	if err := row.Scan(&t.ID, &t.CoupleID, &t.CreatorUserID, &t.Title, &t.Description, &t.Period, &t.PriceCents, &t.CompletionLimit, &t.CreatedAt); err != nil {
 		return Task{}, err
 	}
 	for _, in := range instances {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO task_instances (task_id, period_key, due_date) VALUES (?, ?, ?)`, t.ID, in.PeriodKey, in.DueDate); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO task_instances (task_id, period_key, due_date) VALUES ($1, $2, $3)`, t.ID, in.PeriodKey, in.DueDate); err != nil {
 			return Task{}, err
 		}
 	}
@@ -83,7 +83,7 @@ func (r *Repository) Create(ctx context.Context, t Task, instances []Instance) (
 }
 
 func (r *Repository) Get(ctx context.Context, taskID int64) (Task, error) {
-	row := r.db.QueryRowContext(ctx, `SELECT id, couple_id, creator_user_id, title, description, period, price_cents, completion_limit, created_at FROM tasks WHERE id = ?`, taskID)
+	row := r.db.QueryRowContext(ctx, `SELECT id, couple_id, creator_user_id, title, description, period, price_cents, completion_limit, created_at FROM tasks WHERE id = $1`, taskID)
 	var t Task
 	if err := row.Scan(&t.ID, &t.CoupleID, &t.CreatorUserID, &t.Title, &t.Description, &t.Period, &t.PriceCents, &t.CompletionLimit, &t.CreatedAt); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
@@ -95,10 +95,10 @@ func (r *Repository) Get(ctx context.Context, taskID int64) (Task, error) {
 }
 
 func (r *Repository) List(ctx context.Context, coupleID int64, period string) ([]TaskState, error) {
-	q := `SELECT id, couple_id, creator_user_id, title, description, period, price_cents, completion_limit, created_at FROM tasks WHERE couple_id = ?`
+	q := `SELECT id, couple_id, creator_user_id, title, description, period, price_cents, completion_limit, created_at FROM tasks WHERE couple_id = $1`
 	args := []any{coupleID}
 	if period != "" {
-		q += ` AND period = ?`
+		q += ` AND period = $2`
 		args = append(args, period)
 	}
 	q += ` ORDER BY created_at DESC`
@@ -130,7 +130,7 @@ func (r *Repository) List(ctx context.Context, coupleID int64, period string) ([
 }
 
 func (r *Repository) instances(ctx context.Context, taskID, price int64) ([]Instance, int64, error) {
-	rows, err := r.db.QueryContext(ctx, `SELECT id, task_id, period_key, due_date, done_at, paid_at, created_at FROM task_instances WHERE task_id = ? ORDER BY due_date`, taskID)
+	rows, err := r.db.QueryContext(ctx, `SELECT id, task_id, period_key, due_date::text, done_at, paid_at, created_at FROM task_instances WHERE task_id = $1 ORDER BY due_date`, taskID)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -162,7 +162,7 @@ func (r *Repository) setTime(ctx context.Context, taskID, instanceID int64, col 
 	if on {
 		v = "CURRENT_TIMESTAMP"
 	}
-	res, err := r.db.ExecContext(ctx, `UPDATE task_instances SET `+col+` = `+v+` WHERE id = ? AND task_id = ?`, instanceID, taskID)
+	res, err := r.db.ExecContext(ctx, `UPDATE task_instances SET `+col+` = `+v+` WHERE id = $1 AND task_id = $2`, instanceID, taskID)
 	if err != nil {
 		return err
 	}
@@ -174,7 +174,7 @@ func (r *Repository) setTime(ctx context.Context, taskID, instanceID int64, col 
 }
 
 func (r *Repository) AddAttachment(ctx context.Context, a Attachment) (Attachment, error) {
-	row := r.db.QueryRowContext(ctx, `INSERT INTO task_attachments (task_id, uploaded_by_user_id, original_name, stored_path, content_type, size_bytes) VALUES (?, ?, ?, ?, ?, ?) RETURNING id, task_id, uploaded_by_user_id, original_name, stored_path, content_type, size_bytes, created_at`, a.TaskID, a.UploadedByUserID, a.OriginalName, a.StoredPath, a.ContentType, a.SizeBytes)
+	row := r.db.QueryRowContext(ctx, `INSERT INTO task_attachments (task_id, uploaded_by_user_id, original_name, stored_path, content_type, size_bytes) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id, task_id, uploaded_by_user_id, original_name, stored_path, content_type, size_bytes, created_at`, a.TaskID, a.UploadedByUserID, a.OriginalName, a.StoredPath, a.ContentType, a.SizeBytes)
 	err := row.Scan(&a.ID, &a.TaskID, &a.UploadedByUserID, &a.OriginalName, &a.StoredPath, &a.ContentType, &a.SizeBytes, &a.CreatedAt)
 	return a, err
 }

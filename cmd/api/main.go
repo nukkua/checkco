@@ -1,6 +1,5 @@
 package main
 
-
 import (
 	"context"
 	"log"
@@ -29,7 +28,7 @@ func main() {
 
 	databaseURL := os.Getenv("DATABASE_URL")
 	if databaseURL == "" {
-		databaseURL = "./data/app.db"
+		log.Fatal("DATABASE_URL is required")
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
