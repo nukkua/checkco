@@ -2,19 +2,24 @@
 
 ## Start server
 
+With Go 1.26.3 and Docker Compose installed, run these commands from the Checkco repository root:
+
 ```bash
+docker compose up -d postgres
+docker compose exec -T postgres pg_isready -h 127.0.0.1 -U checkco -d checkco
+```
+
+Once PostgreSQL reports that it is accepting connections, apply the migrations and start the API:
+
+```bash
+export DATABASE_URL='postgres://checkco:checkco_local@127.0.0.1:5432/checkco?sslmode=disable'
 make migrate-up
-make run
+HTTP_ADDR=127.0.0.1:8080 CORS_ALLOWED_ORIGINS=http://localhost:5173 make run
 ```
 
-Server uses `.env`:
+The Compose database uses local-only credentials and is bound to the loopback interface. If port 5432 is occupied, set `CHECKCO_POSTGRES_PORT` before running Compose and use that port in `DATABASE_URL`. You can also use an existing PostgreSQL server by supplying its connection URL instead of starting Compose.
 
-```env
-HTTP_ADDR=:8080
-DATABASE_URL=./data/app.db
-SESSION_COOKIE_NAME=session_id
-SESSION_TTL_HOURS=720
-```
+When running the [Checklo frontend](https://github.com/nukkua/checklo) locally, set `VITE_API_URL=http://localhost:8080` and open it at `http://localhost:5173`. Change `CORS_ALLOWED_ORIGINS` if you use a different frontend origin.
 
 ## Run full curl test
 
