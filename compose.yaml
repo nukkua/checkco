@@ -1,0 +1,14 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    ports:
+      - "127.0.0.1:${CHECKCO_POSTGRES_PORT:-5432}:5432"
+    environment:
+      POSTGRES_DB: checkco
+      POSTGRES_USER: checkco
+      POSTGRES_PASSWORD: checkco_local
+    volumes:
+      - checkco-postgres:/var/lib/postgresql/data
+
+volumes:
+  checkco-postgres:
